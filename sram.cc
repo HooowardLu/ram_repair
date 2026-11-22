@@ -32,7 +32,7 @@ public:
     bool locate(uint32_t r, uint32_t c) {
         bool res;
 
-        if (errcolumn_inj_mask_ & (1 << c)) {
+        if (errcolumn_det_mask_ & (1 << c)) {
             printf("[locate](%u, %u) Hit bad column. ", r, c);
             res = bits_[r*ncolumn_ + c];
             if (repaired_) {
@@ -68,10 +68,10 @@ public:
     void operator()(uint32_t address, uint8_t value) {
         auto [r, c] = address2rc(address);
         uint32_t index = r * ncolumn_ + c;
-        printf("[wbyte] %u, %u\n", r, c);
+        printf("[wbyte] %u, %u, [0x%x]=0x%x\n", r, c, address, value);
 
         function<void(uint32_t, uint32_t, bool)> writeBit = [&](uint32_t r, uint32_t c, bool b) {
-            if (errcolumn_inj_mask_ & (1 << c)) {
+            if (errcolumn_det_mask_ & (1 << c)) {
                 printf("[wbit](%u, %u) Hit bad column. ", r, c);
                 if (repaired_) {
                     if (repair_tab_[c] != 0xdeadbeef) {
