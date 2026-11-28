@@ -72,7 +72,7 @@ public:
                     redundency_bits_[repair_mux_tab_[c]][r] = b;
                     printf("Muxing %u->%u.\n", c, repair_mux_tab_[c]);
                 } else {
-                    printf("Can't be repaired. do nothing\n");
+                    printf("Can't be repaired, write fail.\n");
                 }
             } else {
                 bits_[r*ncolumn_ + c] = b;
@@ -84,7 +84,7 @@ public:
                 bits_[r*ncolumn_ + c] = b;
                 printf("[wbit-B](%u, %u) = %u\n", r, c, b);
             } else {
-                printf("[wbit-B](%u, %u) Hit bad column, do nothing\n", r, c);
+                printf("[wbit-B](%u, %u) Hit bad column, write fail.\n", r, c);
             }
         }
     };
