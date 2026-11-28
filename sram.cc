@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <assert.h>
 #include <functional>
+#include <format>
 
 using namespace std;
 
@@ -37,14 +38,36 @@ public:
 
     // read bit value
     bool readb(uint32_t r, uint32_t c) {
-        return bits_[r*ncolumn_ + c];
+        bool res = bits_[r*ncolumn_ + c];
+
+        if (repaired_) {
+            if (errcolumn_inj_mask_ & (1 << c)) {
+                printf("[rbit-A](%u, %u) Hit bad column. ", r, c);
+                if (repair_mux_tab_[c] != 0xdeadbeef) {
+                    res = redundency_bits_[repair_mux_tab_[c]][r];
+                    printf("Muxing %u->%u.\n", c, repair_mux_tab_[c]);
+                } else {
+                    printf("Can't be repaired. Read bad\n");
+                }
+            } else {
+                printf("[rbit-A](%u, %u) = %u\n", r, c, res);
+            }
+        } else { // before mbist
+            bool hitbad = errbit_tab_.find({r, c}) != errbit_tab_.end();
+            if (!hitbad) {
+                printf("[rbit-B](%u, %u) = %u\n", r, c, res);
+            } else {
+                printf("[rbit-B](%u, %u) Hit bad column.\n", r, c);
+            }
+        }
+        return res;
     }
 
     // write bit value
     void writeb(uint32_t r, uint32_t c, bool b) {
         if (repaired_) {
             if (errcolumn_inj_mask_ & (1 << c)) {
-                printf("[wbitA](%u, %u) Hit bad column. ", r, c);
+                printf("[wbit-A](%u, %u) Hit bad column. ", r, c);
                 if (repair_mux_tab_[c] != 0xdeadbeef) {
                     redundency_bits_[repair_mux_tab_[c]][r] = b;
                     printf("Muxing %u->%u.\n", c, repair_mux_tab_[c]);
@@ -53,15 +76,15 @@ public:
                 }
             } else {
                 bits_[r*ncolumn_ + c] = b;
-                printf("[wbitA](%u, %u) = %u\n", r, c, b);
+                printf("[wbit-A](%u, %u) = %u\n", r, c, b);
             }
         } else { // before mbist
             bool hitbad = errbit_tab_.find({r, c}) != errbit_tab_.end();
             if (!hitbad) {
                 bits_[r*ncolumn_ + c] = b;
-                printf("[wbitB](%u, %u) = %u\n", r, c, b);
+                printf("[wbit-B](%u, %u) = %u\n", r, c, b);
             } else {
-                printf("[wbitB](%u, %u) Hit bad column, do nothing\n", r, c);
+                printf("[wbit-B](%u, %u) Hit bad column, do nothing\n", r, c);
             }
         }
     };
@@ -116,11 +139,11 @@ public:
         errbit_tab_ = move(err_tbl);
         for (auto &e: errbit_tab_) {
             auto &[er, ec] = e;
-            printf("[errinj] Inject (%u, %u).\n", er, ec);
+            printf("[einj] Inject (%u, %u).\n", er, ec);
             bits_[er * ncolumn_ + ec] = 1;
             errcolumn_inj_mask_ |= 1 << ec;
         }
-        printf("[errinj] errcolumn_inj: 0b%032b\n", errcolumn_inj_mask_);
+        printf("[einj] errcolumn_inj: 0b%032b\n", errcolumn_inj_mask_);
     }
 
     void mbist() {
@@ -139,10 +162,11 @@ public:
                 */
                 printf("[mbist] march (%u, %u)\n", r, c);
                 try {
-                    auto check = [&](uint8_t val) {
+                    auto check = [&](bool val) {
                         writeb(r, c, val);
-                        if (readb(r, c) != val) {
-                            throw std::runtime_error("Read mismatch");
+                        auto read_val = readb(r, c);
+                        if (read_val != val) {
+                            throw runtime_error(format("[mbist] Read mismatch. ({}!={})", read_val, val));
                         }
                     };
                     check(0);
@@ -198,9 +222,8 @@ private:
 
     pair<int, int> address2rc(uint32_t address) const {
         uint32_t bit_index = address * 8;
-        // printf("address:0x%x, bit_index:%d\n", address, bit_index);
         uint32_t r = bit_index / ncolumn_;
-        uint32_t c = bit_index % ncolumn_; // c_end = address % ncolumn_ + 7;
+        uint32_t c = bit_index % ncolumn_; // c_end = c + 7;
         return pair<int, int>({r, c});
     }
 
@@ -221,15 +244,15 @@ private:
 };
 
 int main () {
-    Sram sram(4, 32, 3);
+    Sram sram(8, 32, 3);
 
     sram.errorInject(
         {
             {3, 2}, // --> 0
-            // {4, 2}, // --> 0
-            // {5, 4}, // --> 1
-            // {5, 5}, // --> 2
-            // {5, 6}, // can't be repaired
+            {4, 2}, // --> 0
+            {5, 4}, // --> 1
+            {5, 5}, // --> 2
+            {5, 6}, // can't be repaired
         }
     );
 
