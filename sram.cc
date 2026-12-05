@@ -272,7 +272,7 @@ int main () {
         } else if (arg1 == "r") {
             string address;
             ss >> address;
-            printf("0x%lx = 0x%lx\n", stoul(address, nullptr, 0), sram(stoul(address, nullptr, 0)));
+            printf("0x%lx = 0x%x\n", stoul(address, nullptr, 0), sram(stoul(address, nullptr, 0)));
         } else if (arg1 == "p") {
             string arg2;
             ss >> arg2;
